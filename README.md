@@ -1,16 +1,16 @@
-# Imara Financial Services — MVP API (Formative 1)
+# Imara Financial Services MVP API
 
 A Django REST API for merchant onboarding and financing requests, built as the first
 runnable slice of the Imara Financial Services platform.
 
----
+
 
 ## Requirements
 
 - Python 3.11+
 - pip
 
----
+
 
 ## Local Setup
 
@@ -64,10 +64,7 @@ The API will be available at `http://127.0.0.1:8000`.
 
 ## Async Worker
 
-Background alerts are handled by Celery. In the current MVP, the broker is
-configured to use an in-memory backend (`CELERY_TASK_ALWAYS_EAGER = True`),
-so tasks run synchronously in the same process — no separate worker process
-is needed for local development.
+Background alerts are handled by Celery. In the latest MVP, the broker is configured to use an in-memory backend (`CELERY_TASK_ALWAYS_EAGER = True`), so tasks are executed synchronously within the same process.
 
 To run a real Celery worker (when Redis is available):
 
@@ -75,7 +72,7 @@ To run a real Celery worker (when Redis is available):
 celery -A imara worker --loglevel=info
 ```
 
-Set these in your `.env` to point at a Redis instance:
+Set these in the .env to point at a Redis instance:
 
 ```env
 CELERY_BROKER_URL=redis://localhost:6379/0
@@ -163,15 +160,13 @@ Use `?page=2` for subsequent pages.
 
 ## Performance Decision
 
-Pagination was chosen over caching as the MVP performance feature. The lender-facing
-financing request list is paginated at 20 records per page using DRF's
-`PageNumberPagination`. This bounds response size regardless of dataset growth,
-which is the highest-risk bottleneck for users on low-bandwidth mobile connections.
+The MVP performance feature was decided to be pagination rather than caching. The lender-facing
+I have a list of requests for financing and want it paginated with 20 requests per page, using DRF's pagination. `PageNumberPagination`. This sets limits to the size of the responses despite growth of the data sets, The most critical constraint in users' experience with low-speed mobile broadband data feeds.
 
-See `ADR.md` for the full decision record.
+For the full decision record, look at ADR.md.
 
 ---
 
 ## API Schema
 
-A full OpenAPI 3.0 schema is available at `schema.yml` in the project root.
+There is a full OpenAPI 3.0 schema in `schema.yml` in the project root.
