@@ -12,7 +12,10 @@ class FinancingRequestView(APIView):
         serializer = FinancingRequestSerializer(data=request.data)
         if serializer.is_valid():
             instance = serializer.save()
-            send_financing_alert.delay(instance.id, 'created')
+            try:
+                send_financing_alert.delay(instance.id, 'created')
+            except Exception:
+                pass
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
