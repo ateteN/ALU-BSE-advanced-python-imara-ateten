@@ -1,109 +1,35 @@
-# Imara Financial Services Assessment Shell
+# Imara Financial Services — MVP API (Formative 1)
 
-This repository is the starter shell for the `2793` Advanced Python assessment sequence. It is intentionally **not** a runnable Django project on day one. You will create your personal repository from GitHub Classroom once in `F1` and continue using that same repository through `F2` and the Summative.
+A Django REST API for merchant onboarding and financing requests, built as the first
+runnable slice of the Imara Financial Services platform.
 
-## What this repository provides
+---
 
-- repo hygiene and workflow structure
-- the Imara assessment continuity model
-- documentation templates for assessed artifacts:
-  - `ADR.md`
-  - `DECISION_LOG.md`
-  - `BUG_REPORT.md`
-- a Pull Request template that supports grading, trade-off reasoning, and AI disclosure
-- a lightweight CI workflow for repo hygiene only
-- public autograding contracts that define the minimum objective checks for each stage
+## Requirements
 
-## What you must create yourself in F1
+- Python 3.11+
+- pip
 
-This is part of the learning design. In `F1`, you are expected to bootstrap the application yourself, including:
+---
 
-- the Django project itself
-- `manage.py`
-- the project configuration package
-- installed apps and URL routing
-- Django REST Framework setup
-- async worker wiring when you implement alerts
-- your initial models, serializers, views, and endpoints
+## Local Setup
 
-## What this repository does not provide
-
-- a prebuilt Django project
-- working starter endpoints
-- ready-made app modules
-- hidden grading tests
-- pre-written assessed reasoning
-- a solved async or deployment setup
-
-## Repository model for the full module
-
-You accept the GitHub Classroom invitation once in `F1`. After that:
-
-- you keep the same repository through all three assessments
-- `main` is the stable branch
-- you create a new working branch for each assessment
-- you submit the Pull Request URL in Canvas, not the repository URL
-
-### Branch model
-
-| Assessment | Working branch | PR target |
-|---|---|---|
-| F1 | `f1/mvp` | `main` |
-| F2 | `f2/compliance-retrofit` | `main` |
-| Summative | `summative/release-hardening` | `main` |
-
-### Recommended student repository naming
-
-`advanced-python-imara-<github-username>`
-
-## Assessment journey
-
-### F1: MVP - Merchant API, Async Alerts, and Performance Foundations
-
-You will use this repo shell to build the first real application increment, including:
-
-- bootstrapping the Django project and configuration
-- merchant registration/profile API work
-- financing request creation
-- lender-facing request listing
-- validation and typed implementation
-- one async alert flow
-- one performance-minded feature such as pagination or caching
-- `ADR.md`
-
-### F2: Compliance Retrofit - Auth, RBAC, Privacy, and Auditability
-
-You continue from the same repository and add:
-
-- stronger authentication
-- RBAC and access boundaries
-- privacy and auditability controls
-- updated docs
-- `DECISION_LOG.md`
-
-### Summative: Release Hardening - Debug, Test, Deploy, and Defend
-
-You continue from the same repository and harden it through:
-
-- targeted bug fixing
-- stronger automated tests
-- deployment/runtime configuration
-- release-readiness documentation
-- `BUG_REPORT.md`
-
-## Local setup
-
-### 1. Clone your GitHub Classroom repository
+### 1. Clone the repository
 
 ```bash
-git clone <your-classroom-repo-url>
-cd advanced-python-imara-<github-username>
+git clone <your-repo-url>
+cd advanced-python-imara-<your-github-username>
 ```
 
 ### 2. Create and activate a virtual environment
 
 ```bash
-python3 -m venv .venv
+python -m venv .venv
+
+# Windows
+.venv\Scripts\activate
+
+# macOS/Linux
 source .venv/bin/activate
 ```
 
@@ -113,100 +39,139 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+### 4. Create a `.env` file in the project root
 
-```bash
-cp .env.example .env
+```env
+SECRET_KEY=your-secret-key-here
+DEBUG=True
 ```
 
-Update values in `.env` as needed for your local setup.
+### 5. Run migrations
 
-### 5. Bootstrap your Django project and apps
+```bash
+python manage.py migrate --noinput
+```
 
-You are expected to create the Django project and the initial application structure yourself during `F1`.
+### 6. Start the development server
 
-### 6. Install and configure the project components you choose
+```bash
+python manage.py runserver
+```
 
-At minimum, your implementation should introduce:
+The API will be available at `http://127.0.0.1:8000`.
 
-- a Django project package
-- `manage.py`
-- DRF-enabled API configuration
-- at least the app boundaries needed for your chosen solution
-- routing and settings that allow the system to run
+---
 
-### 7. Run the application and worker you build
+## Async Worker
 
-Once your project exists, document your own run commands in the README.
+Background alerts are handled by Celery. In the current MVP, the broker is
+configured to use an in-memory backend (`CELERY_TASK_ALWAYS_EAGER = True`),
+so tasks run synchronously in the same process — no separate worker process
+is needed for local development.
 
-## Environment variables
+To run a real Celery worker (when Redis is available):
 
-| Variable | Required | Purpose |
-|---|---|---|
-| `SECRET_KEY` | Yes | Django application secret |
-| `DEBUG` | Yes | Local debug mode |
-| `ALLOWED_HOSTS` | Yes | Comma-separated allowed hosts |
-| `CELERY_BROKER_URL` | No | Queue broker connection for async alerts |
-| `CELERY_RESULT_BACKEND` | No | Async task result backend |
+```bash
+celery -A imara worker --loglevel=info
+```
 
-## Minimum repo shape by the end of F1
+Set these in your `.env` to point at a Redis instance:
 
-By the end of `F1`, a grader should be able to see a repository that now contains:
+```env
+CELERY_BROKER_URL=redis://localhost:6379/0
+CELERY_RESULT_BACKEND=redis://localhost:6379/0
+```
 
-- a Django project created by you
-- application modules that support your API design
-- environment setup instructions in the README
-- `ADR.md`
-- API code and documentation or schema evidence
-- evidence of async alert handling
-- one performance-minded improvement
+---
 
-## Assessed artifact locations
+## Endpoints
 
-Place these in the repository root when each stage requires them:
+### Health
+GET /api/health/
 
-- `ADR.md`
-- `DECISION_LOG.md`
-- `BUG_REPORT.md`
+Response `200`:
+```json
+{"status": "ok", "service": "Imara Financial Services"}
+```
 
-Use the templates in `docs/templates/` as starting points. Replace the prompts with your own decisions and evidence.
+---
 
-## Autograding contract
+### Merchants
 
-GitHub Classroom autograding checks only the minimum objective baseline for each stage. Read these before you start work:
+**Register a merchant**
+POST /api/merchants/
+Body:
+```json
+{
+    "name": "Imena Grocers",
+    "registration_number": "IMARA-M-001",
+    "contact_email": "ops@imenagrocers.test"
+}
+```
+Response `201`:
+```json
+{"id": 1, "name": "Imena Grocers", ...}
+```
 
-- [Runtime Contract](docs/autograding/RUN_CONTRACT.md)
-- [F1 Contract](docs/autograding/F1_CONTRACT.md)
-- [F2 Contract](docs/autograding/F2_CONTRACT.md)
-- [Summative Contract](docs/autograding/SUMMATIVE_CONTRACT.md)
+---
 
-These contracts do not tell you how to design the project. They define the minimum public interface the hidden checks rely on.
+**Get merchant profile**
+GET /api/merchants/<id>/
+Response `200`:
+```json
+{"id": 1, "name": "Imena Grocers", ...}
+```
 
-## Pull Request workflow
+---
 
-For every assessment:
+### Financing Requests
 
-1. Branch from the current `main`.
-2. Complete the work for that stage.
-3. Open a Pull Request back into `main`.
-4. Submit the Pull Request URL in Canvas.
+**Submit a financing request**
+POST /api/financing/requests/
+Body:
+```json
+{
+    "merchant": 1,
+    "amount": "1200.00",
+    "currency": "RWF",
+    "term_days": 30,
+    "purpose": "Inventory restock"
+}
+```
+Response `201`:
+```json
+{"id": 1, "merchant": 1, "amount": "1200.00", "status": "pending", ...}
+```
 
-## AI-use disclosure expectations
+---
 
-Limited AI support is allowed only within course rules. If you use AI, disclose it clearly in your PR and README annex:
+**List financing requests (lender view)**
+GET /api/financing/requests/
+Response `200` — paginated, 20 records per page:
+```json
+{
+    "count": 1,
+    "next": null,
+    "previous": null,
+    "results": [...]
+}
+```
 
-- what tool you used
-- what you asked it to help with
-- what you changed before accepting the output
-- what you can explain independently
+Use `?page=2` for subsequent pages.
 
-Do not submit code or reasoning you cannot defend in the technical defense process.
+---
 
-## Integrity and continuity signals
+## Performance Decision
 
-This repo structure is also part of the authorship and integrity model. Over time, graders should be able to see:
+Pagination was chosen over caching as the MVP performance feature. The lender-facing
+financing request list is paginated at 20 records per page using DRF's
+`PageNumberPagination`. This bounds response size regardless of dataset growth,
+which is the highest-risk bottleneck for users on low-bandwidth mobile connections.
 
-- commit history that grows across the trimester
-- earlier artifacts still present and improved
-- trade-off reasoning that evolves with the codebase
-- PR discussion and evidence tied to each assessment stage
+See `ADR.md` for the full decision record.
+
+---
+
+## API Schema
+
+A full OpenAPI 3.0 schema is available at `schema.yml` in the project root.
