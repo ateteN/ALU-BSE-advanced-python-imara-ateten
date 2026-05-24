@@ -144,7 +144,7 @@ Response `201`:
 
 **List financing requests (lender view)**
 GET /api/financing/requests/
-Response `200` — paginated, 20 records per page:
+Response `200` paginated, 20 records per page:
 ```json
 {
     "count": 1,
