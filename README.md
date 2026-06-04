@@ -1,29 +1,38 @@
-# Imara Financial Services MVP API
+# IMARA Financial Services Formative 2
 
-A Django REST API for merchant onboarding and financing requests, built as the first
-runnable slice of the Imara Financial Services platform.
+This repository extends the formative 1 MVP with authentication, role-based access control, audot logging, and provacy-aware serialization under the f2/compliance-retrofit branch
 
+## What changed 
 
+|Area           | F1                  | F2                                      |
+|---------------|---------------------|-----------------------------------------|
+|Authentication | None                | JWT for API, session for admin          |
+|Authrotization | None                | RBAC with 4 roles                       |
+|Audit Logging  | None                | AuditLog model on every sensitive action|
+|User Model     | Default Django User | Custom User with role field             |
+|Privacy        | All fields exposed  | Role-aware serialization                |
+
+## Roles
+
+|Role              | Can Do                                                   | 
+|------------------|----------------------------------------------------------|
+|`merchant`        | Register, create financing requests, and view own profile| 
+|`lender_partner`  | List and read all financing requests                     | 
+|`compliance_admin`| Full read access + audit log visibility                  | 
+|`field_agent`     | Create merchants and financing requests                  | 
 
 ## Requirements
 
 - Python 3.11+
 - pip
 
-
-
 ## Local Setup
 
-### 1. Clone the repository
+### 1. Clone and activate
 
 ```bash
-git clone <your-repo-url>
-cd advanced-python-imara-<your-github-username>
-```
-
-### 2. Create and activate a virtual environment
-
-```bash
+git clone 
+cd advanced-python-imara-
 python -m venv .venv
 
 # Windows
@@ -33,140 +42,128 @@ python -m venv .venv
 source .venv/bin/activate
 ```
 
-### 3. Install dependencies
+### 2. Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Create a `.env` file in the project root
+### 3. Create a `.env` file in the project root
 
 ```env
 SECRET_KEY=your-secret-key-here
 DEBUG=True
 ```
 
-### 5. Run migrations
+### 4. Run migrations
 
 ```bash
 python manage.py migrate --noinput
 ```
 
-### 6. Start the development server
+### 5. Start the server
 
 ```bash
 python manage.py runserver
 ```
+---
 
-The API will be available at `http://127.0.0.1:8000`.
+## Authentication
+
+### Register a user
+
+`POST /api/auth/register/`
+
+```json 
+{
+    "username": "merchant_one",
+    "email": "merchant1@imara.test",
+    "password": "testpass123",
+    "role": "merchant"
+}
+```
+### Get a token
+
+`POST /api/auth/token/`
+```json
+{
+"username": "merchant_one",
+"password": "testpass123"
+}
+```
+
+Returns `access` and `refresh` tokens. Use the access token in all subsequent requests:
+Authorization: Bearer <access_token>
+
+### Refresh a token
+
+`POST /api/auth/token/refresh/`
+```json
+{
+"refresh": "<refresh_token>"
+}
+```
+
+### View current user
+
+`GET /api/auth/me/`
+
+**Authorization**: Bearer <access_token>
+
+---
+
+## API Endpoints
+
+### Health
+
+```bash 
+GET /api/health/
+```
+
+### Merchants
+
+```bash
+POST /api/merchants/              # merchant, field_staff only
+GET  /api/merchants/<id>/        # authenticated users
+```
+### Financing Requests
+
+```bash
+POST /api/financing/requests/     # merchant, field_staff only
+GET  /api/financing/requests/     # lender_partner, compliance_admin only
+```
+
+### Audit Logs
+```bash
+GET /api/auth/audit-logs/         # compliance_admin only
+```
 
 ---
 
 ## Async Worker
 
-Background alerts are handled by Celery. In the latest MVP, the broker is configured to use an in-memory backend (`CELERY_TASK_ALWAYS_EAGER = True`), so tasks are executed synchronously within the same process.
+Background alerts use Celery. In development the memory broker is used and
+tasks run eagerly without a separate worker process.
 
-To run a real Celery worker (when Redis is available):
+To run a real Celery worker with Redis:
 
 ```bash
 celery -A imara worker --loglevel=info
 ```
 
-Set these in the .env to point at a Redis instance:
+---
 
-```env
-CELERY_BROKER_URL=redis://localhost:6379/0
-CELERY_RESULT_BACKEND=redis://localhost:6379/0
+## Running Tests
+
+```bash
+python manage.py test
 ```
 
 ---
 
-## Endpoints
+## Branches
 
-### Health
-GET /api/health/
-
-Response `200`:
-```json
-{"status": "ok", "service": "Imara Financial Services"}
-```
-
----
-
-### Merchants
-
-**Register a merchant**
-POST /api/merchants/
-Body:
-```json
-{
-    "name": "Imena Grocers",
-    "registration_number": "IMARA-M-001",
-    "contact_email": "ops@imenagrocers.test"
-}
-```
-Response `201`:
-```json
-{"id": 1, "name": "Imena Grocers", ...}
-```
-
----
-
-**Get merchant profile**
-GET /api/merchants/<id>/
-Response `200`:
-```json
-{"id": 1, "name": "Imena Grocers", ...}
-```
-
----
-
-### Financing Requests
-
-**Submit a financing request**
-POST /api/financing/requests/
-Body:
-```json
-{
-    "merchant": 1,
-    "amount": "1200.00",
-    "currency": "RWF",
-    "term_days": 30,
-    "purpose": "Inventory restock"
-}
-```
-Response `201`:
-```json
-{"id": 1, "merchant": 1, "amount": "1200.00", "status": "pending", ...}
-```
-
----
-
-**List financing requests (lender view)**
-GET /api/financing/requests/
-Response `200` paginated, 20 records per page:
-```json
-{
-    "count": 1,
-    "next": null,
-    "previous": null,
-    "results": [...]
-}
-```
-
-Use `?page=2` for subsequent pages.
-
----
-
-## Performance Decision
-
-The MVP performance feature was decided to be pagination rather than caching. The lender-facing
-I have a list of requests for financing and want it paginated with 20 requests per page, using DRF's pagination. `PageNumberPagination`. This sets limits to the size of the responses despite growth of the data sets, The most critical constraint in users' experience with low-speed mobile broadband data feeds.
-
-For the full decision record, look at ADR.md.
-
----
-
-## API Schema
-
-There is a full OpenAPI 3.0 schema in `schema.yml` in the project root.
+| Branch                   | Purpose                                          |
+|--------------------------|--------------------------------------------------|
+| `f1/mvp`                 | Formative 1 — core API, async alerts, pagination |
+| `f2/compliance-retrofit` | Formative 2 — auth, RBAC, audit logging          |

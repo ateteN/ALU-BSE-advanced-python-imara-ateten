@@ -2,17 +2,21 @@ openapi: 3.0.3
 info:
   title: Imara Financial Services API
   description: Merchant onboarding and financing request API for Imara Financial Services.
-  version: 1.0.0
+  version: 2.0.0
 
 servers:
   - url: http://127.0.0.1:8000
     description: Local development server
+
+security:
+  - BearerAuth: []
 
 paths:
   /api/health/:
     get:
       summary: Health check
       operationId: healthCheck
+      security: []
       responses:
         '200':
           description: Service is running
@@ -28,10 +32,129 @@ paths:
                     type: string
                     example: Imara Financial Services
 
+  /api/auth/register/:
+    post:
+      summary: Register a new user
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, email, password, role]
+              properties:
+                username:
+                  type: string
+                  example: merchant_one
+                email:
+                  type: string
+                  format: email
+                  example: merchant1@imara.test
+                password:
+                  type: string
+                  example: testpass123
+                role:
+                  type: string
+                  enum: [merchant, lender_partner, compliance_admin, field_staff]
+                  example: merchant
+      responses:
+        '201':
+          description: User registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error
+
+  /api/auth/token/:
+    post:
+      summary: Obtain JWT token pair
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Token pair issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid credentials
+
+  /api/auth/token/refresh/:
+    post:
+      summary: Refresh access token
+      operationId: tokenRefresh
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh]
+              properties:
+                refresh:
+                  type: string
+      responses:
+        '200':
+          description: New access token issued
+        '401':
+          description: Invalid refresh token
+
+  /api/auth/me/:
+    get:
+      summary: Get current authenticated user
+      operationId: me
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Unauthorized
+
+  /api/auth/audit-logs/:
+    get:
+      summary: List audit logs
+      operationId: auditLogs
+      description: Accessible by compliance_admin only
+      responses:
+        '200':
+          description: List of audit log entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditLog'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+
   /api/merchants/:
     post:
       summary: Register a new merchant
       operationId: createMerchant
+      description: Accessible by merchant and field_staff roles
       requestBody:
         required: true
         content:
@@ -59,6 +182,10 @@ paths:
                 $ref: '#/components/schemas/Merchant'
         '400':
           description: Validation error
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
 
   /api/merchants/{id}/:
     get:
@@ -77,6 +204,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Merchant'
+        '401':
+          description: Unauthorized
         '404':
           description: Merchant not found
 
@@ -84,6 +213,7 @@ paths:
     post:
       summary: Submit a financing request
       operationId: createFinancingRequest
+      description: Accessible by merchant and field_staff roles
       requestBody:
         required: true
         content:
@@ -97,7 +227,7 @@ paths:
                   example: 1
                 amount:
                   type: string
-                  example: "1200.00"
+                  example: "500000.00"
                 currency:
                   type: string
                   example: RWF
@@ -106,7 +236,7 @@ paths:
                   example: 30
                 purpose:
                   type: string
-                  example: Inventory restock
+                  example: Inventory restock before end of month
       responses:
         '201':
           description: Financing request created
@@ -116,10 +246,15 @@ paths:
                 $ref: '#/components/schemas/FinancingRequest'
         '400':
           description: Validation error
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
 
     get:
-      summary: List financing requests (lender view)
+      summary: List financing requests
       operationId: listFinancingRequests
+      description: Accessible by lender_partner and compliance_admin roles
       parameters:
         - in: query
           name: page
@@ -146,9 +281,42 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/FinancingRequest'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
 
 components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [merchant, lender_partner, compliance_admin, field_staff]
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        access:
+          type: string
+        refresh:
+          type: string
+
     Merchant:
       type: object
       properties:
@@ -190,196 +358,28 @@ components:
           format: date-time
         updated_at:
           type: string
-          format: date-timeopenapi: 3.0.3
-info:
-  title: Imara Financial Services API
-  description: Merchant onboarding and financing request API for Imara Financial Services.
-  version: 1.0.0
+          format: date-time
 
-servers:
-  - url: http://127.0.0.1:8000
-    description: Local development server
-
-paths:
-  /api/health/:
-    get:
-      summary: Health check
-      operationId: healthCheck
-      responses:
-        '200':
-          description: Service is running
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: ok
-                  service:
-                    type: string
-                    example: Imara Financial Services
-
-  /api/merchants/:
-    post:
-      summary: Register a new merchant
-      operationId: createMerchant
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name, registration_number, contact_email]
-              properties:
-                name:
-                  type: string
-                  example: Imena Grocers
-                registration_number:
-                  type: string
-                  example: IMARA-M-001
-                contact_email:
-                  type: string
-                  format: email
-                  example: ops@imenagrocers.test
-      responses:
-        '201':
-          description: Merchant created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Merchant'
-        '400':
-          description: Validation error
-
-  /api/merchants/{id}/:
-    get:
-      summary: Retrieve a merchant profile
-      operationId: getMerchant
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Merchant found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Merchant'
-        '404':
-          description: Merchant not found
-
-  /api/financing/requests/:
-    post:
-      summary: Submit a financing request
-      operationId: createFinancingRequest
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [merchant, amount, currency, term_days, purpose]
-              properties:
-                merchant:
-                  type: integer
-                  example: 1
-                amount:
-                  type: string
-                  example: "1200.00"
-                currency:
-                  type: string
-                  example: RWF
-                term_days:
-                  type: integer
-                  example: 30
-                purpose:
-                  type: string
-                  example: Inventory restock
-      responses:
-        '201':
-          description: Financing request created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/FinancingRequest'
-        '400':
-          description: Validation error
-
-    get:
-      summary: List financing requests (lender view)
-      operationId: listFinancingRequests
-      parameters:
-        - in: query
-          name: page
-          schema:
-            type: integer
-          description: Page number
-      responses:
-        '200':
-          description: Paginated list of financing requests
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  count:
-                    type: integer
-                  next:
-                    type: string
-                    nullable: true
-                  previous:
-                    type: string
-                    nullable: true
-                  results:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/FinancingRequest'
-
-components:
-  schemas:
-    Merchant:
+    AuditLog:
       type: object
       properties:
         id:
           type: integer
-        name:
+        user:
+          $ref: '#/components/schemas/User'
+        action:
           type: string
-        registration_number:
+          enum: [read, create, update, delete]
+        resource:
           type: string
-        contact_email:
+        object_id:
           type: string
-        created_at:
+          nullable: true
+        detail:
           type: string
-          format: date-time
-        updated_at:
+        ip_address:
           type: string
-          format: date-time
-
-    FinancingRequest:
-      type: object
-      properties:
-        id:
-          type: integer
-        merchant:
-          type: integer
-        amount:
-          type: string
-        currency:
-          type: string
-        term_days:
-          type: integer
-        purpose:
-          type: string
-        status:
-          type: string
-          example: pending
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
+          nullable: true
+        timestamp:
           type: string
           format: date-time
