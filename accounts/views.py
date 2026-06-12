@@ -7,6 +7,9 @@ from django.contrib.auth import authenticate
 from .models import AuditLog
 from .serializers import RegisterSerializer, UserSerializer, AuditLogSerializer
 from .permissions import IsComplianceAdmin
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from django.contrib.auth import authenticate, login
+
 
 
 class RegisterView(APIView):
@@ -56,3 +59,15 @@ class AuditLogListView(APIView):
         logs = AuditLog.objects.select_related('user').all()[:100]
         serializer = AuditLogSerializer(logs, many=True)
         return Response(serializer.data)
+    
+class SessionLoginView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        username = request.data.get('username')
+        password = request.data.get('password')
+        user = authenticate(username=username, password=password)
+        if not user:
+            return Response({'error': 'Invalid credentials'}, status=status.HTTP_401_UNAUTHORIZED)
+        login(request, user)
+        return Response(UserSerializer(user).data)
