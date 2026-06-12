@@ -24,7 +24,7 @@ def log_action(user, action, resource, object_id=None, detail='', request=None):
 
 
 class MerchantCreateView(APIView):
-    permission_classes = [IsMerchantOrFieldStaff]
+    permission_classes = [IsAuthenticated]
 
     def post(self, request):
         serializer = MerchantSerializer(data=request.data)
