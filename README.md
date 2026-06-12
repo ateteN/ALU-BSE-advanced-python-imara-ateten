@@ -165,5 +165,5 @@ python manage.py test
 
 | Branch                   | Purpose                                          |
 |--------------------------|--------------------------------------------------|
-| `f1/mvp`                 | Formative 1 — core API, async alerts, pagination |
-| `f2/compliance-retrofit` | Formative 2 — auth, RBAC, audit logging          |
+| `f1/mvp`                 | Formative 1: core API, async alerts, pagination  |
+| `f2/compliance-retrofit` | Formative 2: auth, RBAC, audit logging           |
