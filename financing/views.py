@@ -2,11 +2,12 @@ from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from .models import FinancingRequest
 from .serializers import FinancingRequestSerializer
 from .tasks import send_financing_alert
 from accounts.models import AuditLog
+from accounts.permissions import IsLenderOrComplianceAdmin
 
 
 def log_action(user, action, resource, object_id=None, detail='', request=None):
@@ -27,7 +28,11 @@ def log_action(user, action, resource, object_id=None, detail='', request=None):
 
 
 class FinancingRequestView(APIView):
-    permission_classes = [AllowAny]
+
+    def get_permissions(self):
+        if self.request.method == 'POST':
+            return [AllowAny()]
+        return [IsLenderOrComplianceAdmin()]
 
     def post(self, request):
         serializer = FinancingRequestSerializer(data=request.data)
@@ -60,7 +65,7 @@ class FinancingRequestView(APIView):
             user=request.user,
             action='read',
             resource='financing_request',
-            detail=f'Financing request list accessed',
+            detail='Financing request list accessed',
             request=request,
         )
 
