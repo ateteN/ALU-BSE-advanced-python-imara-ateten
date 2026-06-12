@@ -28,8 +28,11 @@ class IsMerchantOrFieldStaff(BasePermission):
 
 class IsLenderOrComplianceAdmin(BasePermission):
     def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.role in ('lender_partner', 'compliance_admin')
-
+        if not request.user.is_authenticated:
+            return False
+        if request.user.is_staff:
+            return True
+        return request.user.role in ('lender_partner', 'compliance_admin')
 
 class IsComplianceAdminOrReadOnly(BasePermission):
     def has_permission(self, request, view):
