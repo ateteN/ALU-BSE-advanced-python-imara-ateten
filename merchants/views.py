@@ -3,26 +3,26 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from .models import Merchant
-from .serializers import MerchantSerializer
+from .serializers import MerchantSerializer, MerchantPublicSerializer
 from accounts.models import AuditLog
 
 
 def log_action(user, action, resource, object_id=None, detail='', request=None):
-    if not user or not user.is_authenticated:
-        return
     ip = None
     if request:
         x_forwarded = request.META.get('HTTP_X_FORWARDED_FOR')
         ip = x_forwarded.split(',')[0] if x_forwarded else request.META.get('REMOTE_ADDR')
+
+    is_anonymous = not user or not user.is_authenticated
+
     AuditLog.objects.create(
-        user=user,
+        user=None if is_anonymous else user,
         action=action,
         resource=resource,
         object_id=str(object_id) if object_id else None,
-        detail=detail,
+        detail=f'[anonymous caller] {detail}' if is_anonymous else detail,
         ip_address=ip,
     )
-
 
 class MerchantCreateView(APIView):
     permission_classes = [AllowAny]
@@ -46,11 +46,22 @@ class MerchantCreateView(APIView):
 class MerchantDetailView(APIView):
     permission_classes = [AllowAny]
 
+    PRIVILEGED_ROLES = ('lender_partner', 'compliance_admin')
+
+    def _can_see_full_record(self, request, merchant):
+        user = request.user
+        if not user.is_authenticated:
+            return False
+        if user.is_staff or user.role in self.PRIVILEGED_ROLES:
+            return True
+        return user.role == 'merchant' and user.email and user.email == merchant.contact_email
+
     def get(self, request, id):
         try:
             merchant = Merchant.objects.get(id=id)
         except Merchant.DoesNotExist:
             return Response({'error': 'Merchant not found'}, status=status.HTTP_404_NOT_FOUND)
+
         log_action(
             user=request.user,
             action='read',
@@ -59,5 +70,9 @@ class MerchantDetailView(APIView):
             detail='Merchant profile viewed',
             request=request,
         )
-        serializer = MerchantSerializer(merchant)
+
+        if self._can_see_full_record(request, merchant):
+            serializer = MerchantSerializer(merchant)
+        else:
+            serializer = MerchantPublicSerializer(merchant)
         return Response(serializer.data, status=status.HTTP_200_OK)

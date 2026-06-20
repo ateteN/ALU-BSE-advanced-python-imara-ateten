@@ -3,13 +3,10 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, login
 from .models import AuditLog
 from .serializers import RegisterSerializer, UserSerializer, AuditLogSerializer
-from .permissions import IsComplianceAdmin
-from rest_framework.permissions import AllowAny, IsAuthenticated
-from django.contrib.auth import authenticate, login
-
+from .permissions import IsComplianceAdmin, LoginRateThrottle
 
 
 class RegisterView(APIView):
@@ -32,6 +29,8 @@ class RegisterView(APIView):
 class LoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [LoginRateThrottle]
+    throttle_scope = 'login'
 
     def post(self, request):
         username = request.data.get('username')
@@ -61,10 +60,13 @@ class AuditLogListView(APIView):
         logs = AuditLog.objects.select_related('user').all()[:100]
         serializer = AuditLogSerializer(logs, many=True)
         return Response(serializer.data)
-    
+
+
 class SessionLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
+    throttle_classes = [LoginRateThrottle]
+    throttle_scope = 'login'
 
     def post(self, request):
         username = request.data.get('username')

@@ -1,4 +1,8 @@
 from rest_framework.permissions import BasePermission
+from rest_framework.throttling import ScopedRateThrottle
+
+class LoginRateThrottle(ScopedRateThrottle):
+    scope = 'login'
 
 
 class IsMerchant(BasePermission):
