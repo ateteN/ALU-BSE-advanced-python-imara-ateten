@@ -20,8 +20,13 @@ class FinancingRequestCreateTests(ThrottleSafeAPITestCase):
         self.merchant = Merchant.objects.create(
             name='Gisenyi Traders', registration_number='RDB-100', contact_email='gt@example.com'
         )
+        self.user = User.objects.create_user(
+            username='test_merchant', email='gt@example.com', password='strongpass123', role='merchant'
+        )
+        resp = self.client.post(reverse('auth-token'), {'username': 'test_merchant', 'password': 'strongpass123'})
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {resp.data["access"]}')
 
-    def test_anonymous_can_create_financing_request(self):
+    def test_authenticated_user_can_create_financing_request(self):
         resp = self.client.post(reverse('financing-requests'), {
             'merchant': self.merchant.id,
             'amount': '500000.00',
@@ -67,6 +72,17 @@ class FinancingRequestCreateTests(ThrottleSafeAPITestCase):
             'purpose': 'Test',
         })
         self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_anonymous_post_is_401(self):
+        self.client.credentials()  # clear token
+        resp = self.client.post(reverse('financing-requests'), {
+            'merchant': self.merchant.id,
+            'amount': '500000.00',
+            'currency': 'RWF',
+            'term_days': 30,
+            'purpose': 'Should be blocked',
+        })
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
 
 
 class FinancingRequestListRBACTests(ThrottleSafeAPITestCase):
@@ -188,8 +204,7 @@ class FinancingAuditLoggingTests(ThrottleSafeAPITestCase):
             name='Audit Target Co', registration_number='RDB-9', contact_email='atc@example.com'
         )
 
-    def test_anonymous_create_is_logged(self):
-        self.assertFalse(AuditLog.objects.filter(resource='financing_request', action='create').exists())
+    def test_anonymous_post_is_blocked(self):
         resp = self.client.post(reverse('financing-requests'), {
             'merchant': self.merchant_obj.id,
             'amount': '300000.00',
@@ -197,14 +212,25 @@ class FinancingAuditLoggingTests(ThrottleSafeAPITestCase):
             'term_days': 45,
             'purpose': 'Anon test',
         })
+        self.assertEqual(resp.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_authenticated_create_is_logged(self):
+        user = User.objects.create_user(
+            username='logging_merchant', email='atc@example.com', password='strongpass123', role='merchant'
+        )
+        token = self.client.post(reverse('auth-token'), {'username': 'logging_merchant', 'password': 'strongpass123'}).data['access']
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token}')
+        resp = self.client.post(reverse('financing-requests'), {
+            'merchant': self.merchant_obj.id,
+            'amount': '300000.00',
+            'currency': 'RWF',
+            'term_days': 45,
+            'purpose': 'Auth test',
+        })
         self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
         log = AuditLog.objects.filter(resource='financing_request', action='create').first()
-        self.assertIsNotNone(
-            log, "Anonymous financing request creation must produce an audit log row. "
-                 "If this is None, BUG-03 has regressed."
-        )
-        self.assertIsNone(log.user)
-        self.assertIn('anonymous', log.detail.lower())
+        self.assertIsNotNone(log)
+        self.assertEqual(log.user, user)
 
     def test_lender_read_is_logged_with_user(self):
         lender = User.objects.create_user(
@@ -247,3 +273,4 @@ class FinancingPaginationTests(ThrottleSafeAPITestCase):
         self.assertEqual(resp.status_code, status.HTTP_200_OK)
         self.assertEqual(len(resp.data['results']), 5)
         self.assertIsNone(resp.data['next'])
+        

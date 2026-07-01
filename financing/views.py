@@ -31,7 +31,7 @@ class FinancingRequestView(APIView):
 
     def get_permissions(self):
         if self.request.method == 'POST':
-            return [AllowAny()]
+            return [IsAuthenticated()]
         return [IsLenderOrComplianceAdmin()]
 
     def post(self, request):

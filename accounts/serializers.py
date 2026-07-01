@@ -1,7 +1,8 @@
 from rest_framework import serializers
 from .models import User, AuditLog
 
-
+# apply read only role field to prevent users from setting their own role during registration
+# and removing role if present in validated_data, ensuring that merchaint is the default role for new users
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
 

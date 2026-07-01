@@ -13,7 +13,6 @@ class ThrottleSafeAPITestCase(APITestCase):
 
 
 class RegistrationTests(ThrottleSafeAPITestCase):
-
     def test_register_success_returns_tokens(self):
         resp = self.client.post(reverse('auth-register'), {
             'username': 'merchant_one',
